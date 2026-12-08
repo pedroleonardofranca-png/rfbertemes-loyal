@@ -370,16 +370,16 @@ function App({usuario,sair}){
 }
 
 /* Acesso: barreira na interface. Sem servidor, não substitui login validado no back-end. */
-const AUTH={"salt": "9fc697ef425ce5f0", "users": {"pedro": {"n": "Pedro Fran\u00e7a", "h": "1f0aa62c333580ac877fc6bf4c166b858962266fc6e1123108349d00255c59b4"}, "miguel": {"n": "Miguel de Almeida", "h": "8c32ad52e1cc1e54ef6ba8ebd097cb7f044f7f21babff4ddf0382c5e0b991086"}, "joao": {"n": "Jo\u00e3o Pedro Ramos", "h": "2ba8c715d686b1aff4cdfdcfdc0a6ec534e88c7e5ef349db5ae14493eddc0e9c"}, "daniel": {"n": "Daniel Bertemes", "h": "49c253b86f38d7a58ef7000c0bb21cd5ec58817c4b1dac51d9c8b21393b1ee60"}}};
+const AUTH={"salt": "1041fe686023d5a5a563fc4697dba623", "it": 210000, "users": {"miguel": {"n": "Miguel de Almeida", "h": "562540e59359af0472f5e31b665378221069daf07acf2bcc50dfbddc18350275"}, "joao": {"n": "Jo\u00e3o Pedro Ramos", "h": "bef12bef5793aeaa3abe761ec4883eb33b316d8453e7b5a115fc6e999befc602"}, "daniel": {"n": "Daniel Bertemes", "h": "2d8c46eab1a3c22cc301a477fee997c8b527aa0814f57fdd1f30f7182d70517d"}, "pedroleonardofranca@gmail.com": {"n": "Pedro Fran\u00e7a", "h": "19abe8ff3401206e19f2611985b7a6be2bf572f5c3e796c1733f9412ce3e9bb8"}}};
 const LKEY='calc-login-lock',SKEY='calc-login-sessao';
-async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function kdf(pw,u){const e=new TextEncoder();const k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']);const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(AUTH.salt+':'+u),iterations:AUTH.it},k,256);return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const lerLock=()=>{try{return JSON.parse(localStorage.getItem(LKEY))||{n:0,ate:0}}catch(e){return {n:0,ate:0}}};
 function Login({onOk}){
   const [u,setU]=useState('');const [s,setS]=useState('');const [err,setErr]=useState('');const [lock,setLock]=useState(lerLock);const [agora,setAgora]=useState(Date.now());
   useEffect(()=>{const t=setInterval(()=>setAgora(Date.now()),1000);return()=>clearInterval(t)},[]);
   const bloqueado=lock.ate>agora;
   const entrar=async e=>{e.preventDefault();if(bloqueado)return;const k=u.trim().toLowerCase();const reg=AUTH.users[k];
-    const ok=reg&&(await sha(AUTH.salt+':'+k+':'+s))===reg.h;
+    const ok=reg&&(await kdf(s,k))===reg.h;
     if(ok){try{localStorage.removeItem(LKEY);sessionStorage.setItem(SKEY,k)}catch(_){}onOk(k);return}
     const n=lock.n+1;const nl=n>=5?{n:0,ate:Date.now()+5*60000}:{n,ate:0};setLock(nl);try{localStorage.setItem(LKEY,JSON.stringify(nl))}catch(_){}
     setErr(n>=5?'Muitas tentativas. Aguarde 5 minutos.':'Usuário ou senha incorretos.');setS('')};
@@ -388,7 +388,7 @@ function Login({onOk}){
     <div className="flex-1 flex items-center justify-center p-6"><form onSubmit=${entrar} className="w-full max-w-[360px] space-y-4">
       <img src=${document.querySelector('meta[name=logo]')?.content||''} alt="RF Construtora e Incorporadora" style=${{height:44,filter:'invert(1)'}}/>
       <h1 className="text-[26px] font-semibold">Acesso restrito</h1>
-      <label className="block"><span className="text-[13px]" style=${{color:'#a3a3a3'}}>Usuário</span><input className="inp mt-1" style=${{color:'#f2f2f2',borderColor:'#333'}} autoComplete="username" autoCapitalize="none" value=${u} onChange=${e=>setU(e.target.value)} disabled=${bloqueado}/></label>
+      <label className="block"><span className="text-[13px]" style=${{color:'#a3a3a3'}}>Usuário ou e-mail</span><input className="inp mt-1" style=${{color:'#f2f2f2',borderColor:'#333'}} autoComplete="username" autoCapitalize="none" value=${u} onChange=${e=>setU(e.target.value)} disabled=${bloqueado}/></label>
       <label className="block"><span className="text-[13px]" style=${{color:'#a3a3a3'}}>Senha</span><input className="inp mt-1" style=${{color:'#f2f2f2',borderColor:'#333'}} type="password" autoComplete="current-password" value=${s} onChange=${e=>setS(e.target.value)} disabled=${bloqueado}/></label>
       ${(err||bloqueado)&&html`<p className="text-[14px]" style=${{color:'#ff5a6e'}}>${bloqueado?`Muitas tentativas. Tente de novo em ${Math.floor(falta/60)}:${String(falta%60).padStart(2,'0')}.`:err}</p>`}
       <button className="btn w-full" style=${{background:'#f2f2f2',color:'#0a0a0a',borderColor:'#f2f2f2'}} disabled=${bloqueado}>Entrar</button>
