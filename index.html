@@ -109,6 +109,7 @@ function calc(p){
   L.forEach(x=>{const y=+x.d.slice(0,4);let o=ym.get(y);if(!o){o={y,e:0,m:0,r:0,c:0,t:0,cv:0};ym.set(y,o);years.push(o)}o[x.k]+=x.v;o.t+=x.v;o.cv+=x.cv});
   years.forEach(o=>{acc+=o.t;o.acc=acc;o.pct=p.proposta?acc/p.proposta*100:0});
   const pctAte=p.proposta?ate/p.proposta*100:0;
+  const c2=v=>Math.round(v*100)/100;tot=c2(tot);ate=c2(ate);corr=c2(corr);vp=c2(vp);
   return {L,tot,ate,pos:tot-ate,by,byA,corr,vp,years,pctAte,falta:Math.max(0,p.meta/100*p.proposta-ate),dif:tot-p.proposta,desc:p.tabela-p.proposta,descPct:p.tabela?(1-p.proposta/p.tabela)*100:0,mensAte:L.filter(x=>x.k==='m'&&x.pre).length,last:L.length?L[L.length-1].d:p.entrega};
 }
 
@@ -176,7 +177,7 @@ function App({usuario,sair}){
     return()=>{vivo=false;clearTimeout(t)}},[]);
   useEffect(()=>{if(!lido.current||!refDoc.current)return;const d={...ps,refs:ps.refs.map(r=>({d:r.d,v:r.v}))};const j=JSON.stringify(d);if(j===ult.current)return;
     setSalvo('salvando');const t=setTimeout(async()=>{try{await refDoc.current.set(d);ult.current=j;setSalvo('ok')}catch(e){setSalvo('erro')}},800);return()=>clearTimeout(t)},[ps]);
-  const p=useMemo(()=>ps.auto?{...ps,proposta:calc(ps).tot}:ps,[ps]);
+  const p=useMemo(()=>ps.auto?{...ps,proposta:Math.round(calc(ps).tot*100)/100}:ps,[ps]);
   const set=k=>v=>setP(o=>({...o,[k]:v}));
   const r=useMemo(()=>calc(p),[p]);
   const fecha=r.pctAte>=p.meta-1e-9;
