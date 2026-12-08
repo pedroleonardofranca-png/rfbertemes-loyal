@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculadora de Proposta</title>
+<meta name="claude:search" content="Calculadora de proposta de compra de imóvel na planta. O usuário informa valor de tabela, valor proposto, entrada, parcelas mensais, reforços com datas e chaves, e vê quanto da proposta é pago até a entrega da obra contra uma meta percentual, o desconto, o saldo pós-chaves e o cronograma ano a ano. Gera o texto da proposta pronto para enviar. Também chamada de simulador de fluxo de pagamento, análise de proposta ou percentual até as chaves.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+/* VOICE: executiva e direta, mesa do gerente comercial analisando proposta de cliente
+   IDEA: a ficha de proposta da construtora, com o carimbo "fecha / não fecha" calculado na hora
+   PICTURE: barra grande do % pago até a entrega contra a meta + colunas por ano com a curva acumulada
+   COLOUR and TYPE: preto e branco da marca RF; azul, verde, âmbar e rosa só nas séries de recebíveis, vermelho só para "não fecha"; Space Grotesk + Inter
+   LAYOUT: proposta à esquerda, veredito e gráficos à direita; empilha abaixo de 1024px */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f3,#0a0a0a);--ink:light-dark(#0a0a0a,#f2f2f2);--card:light-dark(#ffffff,#151515);--line:light-dark(#e1e1e1,#2a2a2a);--mute:light-dark(#686868,#a3a3a3);--acc:light-dark(#c8102e,#ff5a6e);--ok:var(--ink);--c1:light-dark(#2563eb,#60a5fa);--c2:light-dark(#10b981,#34d399);--c3:light-dark(#f59e0b,#fbbf24);--c4:light-dark(#e11d48,#fb7185)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.fl{font-size:13px;color:var(--mute);font-weight:500}
+.inp{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-height:44px}
+.inp:focus,.btn:focus-visible,.x:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{min-height:44px;padding:8px 14px;border-radius:10px;font:600 14px Inter;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:var(--bg)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:13px}
+.x{width:44px;height:44px;flex:none;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--mute);font-size:20px;cursor:pointer}
+.big{font-family:"Space Grotesk";font-weight:600;line-height:1;font-size:clamp(48px,7vw,84px);white-space:nowrap}
+.kv{font-family:"Space Grotesk";font-weight:600;font-size:clamp(20px,2.2vw,26px);white-space:nowrap}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{font-size:13px;color:var(--mute);font-weight:500;text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl tfoot td{font-weight:600;border-bottom:0}
+.tbl tr.pos td{color:var(--mute)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:8px 10px;border-radius:8px;white-space:nowrap;z-index:5;line-height:1.45}
+
+.band{background:#0a0a0a;color:#f2f2f2;padding-top:env(safe-area-inset-top)}.band .logo{height:44px;width:auto;filter:invert(1)}
+.mbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#0a0a0a;color:#f2f2f2;padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;box-shadow:0 -4px 16px rgba(0,0,0,.18)}
+.mbar .btn{background:#f2f2f2;color:#0a0a0a;border-color:#f2f2f2}
+@media(min-width:1024px){.mbar{display:none}}@media(max-width:1023px){body{padding-bottom:84px}}
+.tabb{min-height:44px;padding:8px 14px;font:500 14px Inter;color:#a3a3a3;background:transparent;border:0;border-bottom:2px solid transparent;cursor:pointer}.tabb[aria-selected=true]{color:#fff;border-bottom-color:#fff}
+pre.wa{white-space:pre-wrap;font:14px/1.5 Inter,sans-serif;background:var(--bg);border-radius:10px;padding:12px;margin:0}
+</style>
+<div id="app"><p style="padding:40px 5vw;font-family:Inter,sans-serif">Carregando a calculadora…</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+{
+const {useState,useMemo,useEffect,useRef}=React;
+const html=htm.bind(React.createElement);
+const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const brl=v=>(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:2});
+const brl0=v=>(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const cmp=v=>Math.abs(v)>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':Math.abs(v)>=1e3?Math.round(v/1e3).toLocaleString('pt-BR')+' mil':Math.round(v)+'';
+const pc=(v,d=1)=>(v||0).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
+const num=v=>(v||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
+const dbr=s=>{if(!s)return '–';const [y,m,d]=s.split('-');return `${d}/${m}/${y}`};
+const mbr=s=>{if(!s)return '–';const [y,m]=s.split('-');return `${MES[+m-1]}/${y}`};
+const addM=(s,k)=>{const [y,m,d]=s.split('-').map(Number);const t=y*12+(m-1)+k,Y=Math.floor(t/12),M=t%12;const last=new Date(Y,M+1,0).getDate();return `${Y}-${String(M+1).padStart(2,'0')}-${String(Math.min(d,last)).padStart(2,'0')}`};
+const mdiff=(a,b)=>{const [y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return (y2-y1)*12+(m2-m1)};
+const today=(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`})();
+let uid=1;const rid=()=>'r'+(uid++)+Math.random().toString(36).slice(2,6);
+
+/* Exemplo: proposta da unidade 1402 enviada pelo cliente */
+/* Calculadora começa zerada para cada pessoa */
+const EMPTY=()=>({unid:'',desc:'',tabela:0,proposta:0,base:today,entrega:'2030-07-31',meta:70,
+  ent:0,entN:1,entD:today,men:0,menN:0,menD:addM(today,1),refs:[],
+  chv:0,chvD:'2030-07-31',idx:'CUB',auto:true,emp:'Loyal Tower Flats',cliente:'',area:45,suites:1,vagas:1,corr:false,corrPct:0.5,taxa:0.8});
+const DEF=EMPTY();
+const KEY='calc-proposta-v1';
+/* Tabela Loyal Tower Flats, novembro/2026 (PDF da construtora): entrada, mensal (72x), reforço anual (6x), chaves, valor */
+const TAB_INFO={emp:'Loyal Tower Flats',mes:'novembro/2026',inc:'97.719',entrega:'2030-07-31'};
+const TAB=[['Flat tipo 2','2102','Disponível',83374.27,4631.90,55582.84,83374.27,833742.65],['Flat tipo 2','2202','Disponível',84527.44,4695.97,56351.62,84527.44,845274.35],
+ ['Flat tipo 3','2103','Disponível',83374.27,4631.90,55582.84,83374.27,833742.65],['Flat tipo 3','2203','Disponível',84527.44,4695.97,56351.62,84527.44,845274.35],
+ ['Flat tipo 4','2104','Disponível',83374.27,4631.90,55582.84,83374.27,833742.65],['Flat tipo 4','2204','Disponível',84527.44,4695.97,56351.62,84527.44,845274.35],['Flat tipo 4','2304','Cobertura',85911.24,4772.85,57274.16,85911.24,859112.41],
+ ['Flat tipo 6','2206','Disponível',80491.34,4471.74,53660.89,80491.34,804913.37],['Flat tipo 6','2306','Cobertura',81759.82,4542.21,54506.55,81759.82,817598.21],
+ ['Flat tipo 7','1907','Disponível',77489.97,4305.00,51659.98,77489.97,774899.65],['Flat tipo 7','2207','Disponível',80491.34,4471.74,53660.89,80491.34,804913.37],['Flat tipo 7','2307','Cobertura',81759.82,4542.21,54506.55,81759.82,817598.21]
+].map(([tipo,u,st,e,m,r,c,v])=>({tipo,u,st,e,m,r,c,v,area:45.05,vagas:1,suites:1,garagem:u==='1907'?null:12.5}));
+const findTab=u=>TAB.find(t=>t.u===String(u||'').trim());
+const applyTab=(o,t)=>({...o,emp:TAB_INFO.emp,unid:t.u,desc:t.st==='Cobertura'?'Cobertura':'',area:45,suites:t.suites,vagas:t.vagas,tabela:t.v,auto:true,
+  ent:t.e,entN:1,entD:o.base,men:t.m,menN:72,menD:addM(o.base,1),refs:[1,2,3,4,5,6].map(k=>({id:rid(),d:addM(o.base,12*k),v:t.r})),
+  chv:t.c,chvD:TAB_INFO.entrega,entrega:TAB_INFO.entrega,meta:o.meta||70});
+
+function calc(p){
+  const L=[];const push=(d,k,v,n)=>{if(v>0&&d)L.push({d,k,v,n})};
+  const eN=Math.max(1,Math.round(p.entN||1));for(let i=0;i<eN;i++)push(addM(p.entD,i),'e',p.ent/eN,eN>1?`Entrada ${i+1}/${eN}`:'Entrada');
+  const mN=Math.max(0,Math.round(p.menN||0));for(let i=0;i<mN;i++)push(addM(p.menD,i),'m',p.men,`Mensal ${i+1}/${mN}`);
+  const rs=p.refs.filter(r=>r.d&&r.v>0).sort((a,b)=>a.d<b.d?-1:1);rs.forEach((r,i)=>push(r.d,'r',r.v,`Reforço ${i+1}/${rs.length}`));
+  push(p.chvD,'c',p.chv,'Chaves');
+  L.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+  const ci=p.corr?p.corrPct/100:0,tx=(p.taxa||0)/100;
+  let tot=0,ate=0,corr=0,vp=0;const by={e:0,m:0,r:0,c:0},byA={e:0,m:0,r:0,c:0};
+  L.forEach(x=>{const n=Math.max(0,mdiff(p.base,x.d));x.pre=x.d<=p.entrega;x.cv=x.v*Math.pow(1+ci,n);tot+=x.v;by[x.k]+=x.v;if(x.pre){ate+=x.v;byA[x.k]+=x.v}corr+=x.cv;vp+=x.v/Math.pow(1+tx,n)});
+  const years=[];const ym=new Map();let acc=0;
+  L.forEach(x=>{const y=+x.d.slice(0,4);let o=ym.get(y);if(!o){o={y,e:0,m:0,r:0,c:0,t:0,cv:0};ym.set(y,o);years.push(o)}o[x.k]+=x.v;o.t+=x.v;o.cv+=x.cv});
+  years.forEach(o=>{acc+=o.t;o.acc=acc;o.pct=p.proposta?acc/p.proposta*100:0});
+  const pctAte=p.proposta?ate/p.proposta*100:0;
+  return {L,tot,ate,pos:tot-ate,by,byA,corr,vp,years,pctAte,falta:Math.max(0,p.meta/100*p.proposta-ate),dif:tot-p.proposta,desc:p.tabela-p.proposta,descPct:p.tabela?(1-p.proposta/p.tabela)*100:0,mensAte:L.filter(x=>x.k==='m'&&x.pre).length,last:L.length?L[L.length-1].d:p.entrega};
+}
+
+function Num({label,value,set,step=1,suffix,hint,min=0}){
+  return html`<label className="block"><span className="fl">${label}</span>
+    <div className="flex items-center gap-2 mt-1"><input className="inp" type="number" inputMode="decimal" min=${min} step=${step} value=${value} onChange=${e=>set(e.target.value===''?0:parseFloat(e.target.value))}/>${suffix&&html`<span className="fl whitespace-nowrap">${suffix}</span>`}</div>
+    ${hint&&html`<span className="block text-[13px] mt-1" style=${{color:'var(--mute)'}}>${hint}</span>`}</label>`;
+}
+function Dt({label,value,set}){return html`<label className="block"><span className="fl">${label}</span><input className="inp mt-1" type="date" value=${value} onChange=${e=>e.target.value&&set(e.target.value)}/></label>`}
+function Box({title,right,children}){return html`<section className="card p-4 space-y-3"><div className="flex items-center justify-between gap-2"><h3 className="text-[15px] font-semibold">${title}</h3>${right}</div>${children}</section>`}
+
+function Chart({r,p}){
+  const ref=useRef(null);const [W,setW]=useState(700);const [hv,setHv]=useState(null);
+  useEffect(()=>{const el=ref.current;const ro=new ResizeObserver(()=>setW(el.clientWidth));ro.observe(el);return()=>ro.disconnect()},[]);
+  const ys=r.years,n=ys.length||1,H=320,sm=W<520,L=sm?40:56,R=sm?36:44,T=24,B=30,iw=Math.max(10,W-L-R),ih=H-T-B,bw=iw/n;
+  const nice=v=>{if(v<=0)return 1;const e=10**Math.floor(Math.log10(v)),x=v/e;return (x<=1?1:x<=2?2:x<=2.5?2.5:x<=5?5:10)*e};
+  const yM=nice(Math.max(...ys.map(o=>o.t),1)),y=v=>T+ih-v/yM*ih,yp=v=>T+ih-v/100*ih,x=i=>L+i*bw;
+  const cols=[['e','--c1'],['m','--c2'],['r','--c3'],['c','--c4']];
+  const ey=+p.entrega.slice(0,4),ei=ys.findIndex(o=>o.y===ey),frac=(+p.entrega.slice(5,7))/12;
+  const ex=ei>=0?x(ei)+bw*frac:null;
+  const path=ys.map((o,i)=>`${i?'L':'M'}${(x(i)+bw/2).toFixed(1)},${yp(Math.min(100,o.pct)).toFixed(1)}`).join('');
+  const h=hv!=null?ys[hv]:null;
+  return html`<div ref=${ref} className="relative" style=${{height:H}} onMouseMove=${e=>{const b=ref.current.getBoundingClientRect();const i=Math.floor((e.clientX-b.left-L)/bw);setHv(i>=0&&i<n?i:null)}} onMouseLeave=${()=>setHv(null)}>
+    <svg width=${W} height=${H} role="img" aria-label="Pagamentos por ano e percentual acumulado da proposta">
+      ${[0,.25,.5,.75,1].map(k=>html`<g key=${k}><line x1=${L} x2=${L+iw} y1=${y(yM*k)} y2=${y(yM*k)} stroke="var(--line)"/><text x=${L-6} y=${y(yM*k)+4} textAnchor="end" fontSize="12" fill="var(--mute)">${k?cmp(yM*k):'0'}</text></g>`)}
+      ${[0,50,100].map(v=>html`<text key=${'p'+v} x=${L+iw+6} y=${yp(v)+4} fontSize="12" fill="var(--mute)">${v}%</text>`)}
+      ${ys.map((o,i)=>{let a=0;return html`<g key=${o.y} opacity=${hv==null||hv===i?1:.55}>${cols.map(([k,c])=>{const v=o[k];if(!v)return null;const y0=y(a),y1=y(a+v);a+=v;return html`<rect key=${k} x=${x(i)+bw*.18} width=${Math.max(2,bw*.64)} y=${y1} height=${Math.max(0,y0-y1)} fill=${`var(${c})`}/>`})}<text x=${x(i)+bw/2} y=${H-10} textAnchor="middle" fontSize="12" fill="var(--mute)">${sm?String(o.y).slice(2):o.y}</text></g>`})}
+      <line x1=${L} x2=${L+iw} y1=${yp(p.meta)} y2=${yp(p.meta)} stroke="var(--ink)" strokeDasharray="5 4"/>
+      <text x=${L+iw-4} y=${yp(p.meta)-6} textAnchor="end" fontSize="12" fill="var(--ink)">Meta ${p.meta}%</text>
+      ${ex!=null&&html`<g><line x1=${ex} x2=${ex} y1=${T-6} y2=${T+ih} stroke="var(--ink)" strokeWidth="1.2" strokeDasharray="2 3"/><text x=${ex+(ex>L+iw*.7?-5:5)} y=${T+4} textAnchor=${ex>L+iw*.7?'end':'start'} fontSize="12" fill="var(--ink)">Entrega ${mbr(p.entrega)}</text></g>`}
+      <path d=${path} fill="none" stroke="var(--ink)" strokeWidth="2.2"/>
+      ${ys.map((o,i)=>html`<circle key=${'c'+o.y} cx=${x(i)+bw/2} cy=${yp(Math.min(100,o.pct))} r="3.5" fill="var(--ink)"/>`)}
+      <line x1=${L} x2=${L+iw} y1=${T+ih} y2=${T+ih} stroke="var(--mute)"/>
+    </svg>
+    ${h&&html`<div className="tip" style=${{left:Math.min(W-210,Math.max(0,x(hv)+bw*.85)),top:30}}><b>${h.y}</b> · ${brl0(h.t)}<br/>Entrada ${cmp(h.e)} · Mensais ${cmp(h.m)}<br/>Reforços ${cmp(h.r)} · Chaves ${cmp(h.c)}<br/>Acumulado: ${pc(h.pct)} da proposta</div>`}
+  </div>`;
+}
+
+function App(){
+  const [ps,setP]=useState(EMPTY);
+  const [salvo,setSalvo]=useState('carregando');const refDoc=useRef(null),lido=useRef(false),ult=useRef('');
+  const [g,setG]=useState({q:6,v:50000,d:'2027-12-15',i:12});
+  const [msg,setMsg]=useState('');const [all,setAll]=useState(false);
+  const [tab,setTab]=useState(()=>location.hash==='#tabela'?'tabela':'proposta');
+  const go=t=>{setTab(t);try{history.replaceState(null,'',t==='tabela'?'#tabela':'#proposta')}catch(e){}window.scrollTo(0,0)};
+  const [quem,setQuem]=useState('');
+  useEffect(()=>{let vivo=true;(async()=>{try{const u=await window.claude?.use?.('user');if(!u||!vivo)return;const id=await u.id();const ps=await u.profiles([id]);vivo&&setQuem((ps&&ps[id]&&ps[id].name)||'')}catch(e){}})();return()=>{vivo=false}},[]);
+  const [busca,setBusca]=useState('');
+  const usar=t=>{setP(o=>applyTab(o,t));go('proposta');flash(`Unidade ${t.u} carregada da tabela.`)};
+  const naTab=findTab(ps.unid);
+  useEffect(()=>{try{localStorage.removeItem(KEY)}catch(e){}
+    let vivo=true;const t=setTimeout(()=>{if(vivo&&!lido.current)setSalvo('local')},10000);
+    (async()=>{try{const db=await window.claude?.use?.('db');const u=await window.claude?.use?.('user');
+      if(!db||!u){clearTimeout(t);vivo&&setSalvo('local');return}
+      const id=await u.id();const ref=db.collection('data/users/'+id).doc('proposta');const snap=await ref.get();
+      clearTimeout(t);if(!vivo)return;refDoc.current=ref;lido.current=true;
+      if(snap.exists){const d=snap.data();ult.current=JSON.stringify(d);setP({...EMPTY(),...d,refs:(d.refs||[]).map(r=>({d:r.d,v:r.v,id:rid()}))})}
+      setSalvo('ok')}catch(e){clearTimeout(t);vivo&&setSalvo('local')}})();
+    return()=>{vivo=false;clearTimeout(t)}},[]);
+  useEffect(()=>{if(!lido.current||!refDoc.current)return;const d={...ps,refs:ps.refs.map(r=>({d:r.d,v:r.v}))};const j=JSON.stringify(d);if(j===ult.current)return;
+    setSalvo('salvando');const t=setTimeout(async()=>{try{await refDoc.current.set(d);ult.current=j;setSalvo('ok')}catch(e){setSalvo('erro')}},800);return()=>clearTimeout(t)},[ps]);
+  const p=useMemo(()=>ps.auto?{...ps,proposta:calc(ps).tot}:ps,[ps]);
+  const set=k=>v=>setP(o=>({...o,[k]:v}));
+  const r=useMemo(()=>calc(p),[p]);
+  const fecha=r.pctAte>=p.meta-1e-9;
+  const setRef=(id,k,v)=>setP(o=>({...o,refs:o.refs.map(x=>x.id===id?{...x,[k]:v}:x)}));
+  const flash=t=>{setMsg(t);setTimeout(()=>setMsg(''),2500)};
+  const copy=async(t,okm)=>{try{await navigator.clipboard.writeText(t);flash(okm)}catch(e){flash('Não foi possível copiar neste navegador.')}};
+  const refsOk=p.refs.filter(x=>x.d&&x.v>0).sort((a,b)=>a.d<b.d?-1:1);
+  const allSame=refsOk.length&&refsOk.every(x=>x.v===refsOk[0].v);
+  const idxTxt=p.idx==='CUB'?'CUB/SC':p.idx;
+  const two=n=>String(Math.max(0,Math.round(n||0))).padStart(2,'0');
+  const refL=(lst,t)=>{if(!lst.length)return null;const same=lst.every(x=>x.v===lst[0].v);const ds=lst.map(x=>mbr(x.d));const jn=a=>a.length>1?a.slice(0,-1).join(', ')+' e '+a[a.length-1]:a[0];
+    const gaps=lst.slice(1).map((x,k)=>mdiff(lst[k].d,x.d));const per=lst.length>1&&gaps.every(g=>g===gaps[0])?gaps[0]:0;
+    const nome=t||(per===12?'Reforços anuais':per===6?'Reforços semestrais':'Reforços');
+    if(!t&&same&&(per===12||per===6))return `${nome}: ${lst.length}x de ${brl(lst[0].v)}`;
+    return same?`${nome}: ${lst.length}x de ${brl(lst[0].v)}, em ${jn(ds)}.`:`${nome}: ${jn(lst.map(x=>`${brl(x.v)} em ${mbr(x.d)}`))}.`};
+  const eN0=Math.max(1,Math.round(p.entN||1));
+  const serie=(()=>{if(refsOk.length&&refsOk.every(x=>x.d>p.chvD))return null;const l=refL(refsOk);return l&&!l.includes(', em ')&&!l.includes(' em ')?l:null})();
+  const texto=[p.emp||'','',`Nome: ${p.cliente||''}`,'',
+    `Unidade ${p.unid} -${p.desc?' '+p.desc:''} | ${num(p.area)}m2 de área privativa | ${two(p.suites)} ${p.suites>1?'Suites':'Suite'} | ${two(p.vagas)} ${p.vagas>1?'Vagas':'Vaga'} de garagem`,'',
+    `Entrada: ${brl(p.ent)}${eN0>1?` (${eN0}x de ${brl(p.ent/eN0)})`:''}`,
+    p.menN>0&&p.men>0?`Parcelas mensais ${Math.round(p.menN)}x ${brl(p.men)}`:null,
+    ...(serie?[serie]:[refL(refsOk.filter(x=>x.d<=p.chvD))]),
+    p.chv>0?`Chaves (${mbr(p.chvD)}) ${brl(p.chv)}`:null,
+    ...(serie?[]:[refL(refsOk.filter(x=>x.d>p.chvD),'Reforços depois das chaves')]),
+    '',`Valor ${brl(r.tot)}`,
+    ...(p.idx==='Sem correção'?[]:['',`Correção pelo ${idxTxt}`])].filter(x=>x!==null).join('\n');
+  const csv=['Data;Parcela;Tipo;Valor;Até a entrega',...r.L.map(x=>[dbr(x.d),x.n,{e:'Entrada',m:'Mensal',r:'Reforço',c:'Chaves'}[x.k],x.v.toFixed(2).replace('.',','),x.pre?'Sim':'Não'].join(';'))].join('\n');
+  const leg=[['Entrada','--c1','e'],['Mensais','--c2','m'],['Reforços','--c3','r'],['Chaves','--c4','c']];
+
+  return html`<div><div className="band"><div className="max-w-[1320px] mx-auto px-[max(4vw,14px)] py-5 flex flex-wrap items-center justify-between gap-3"><img className="logo" src="data:image/png;base64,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" alt="RF Construtora e Incorporadora"/><span className="text-[14px]" style=${{color:'#a3a3a3'}}>${quem?`Olá, ${quem}`:'Análise de proposta'}</span></div>
+    <div className="max-w-[1320px] mx-auto px-[max(4vw,14px)] flex gap-1" role="tablist">${[['proposta','Proposta'],['tabela','Tabela de vendas']].map(([k,t])=>html`<button key=${k} type="button" role="tab" aria-selected=${tab===k} className="tabb" onClick=${()=>go(k)}>${t}</button>`)}</div></div>
+  ${tab==='tabela'?html`<div className="max-w-[1320px] mx-auto px-[max(4vw,14px)] py-8 space-y-5">
+    <header><h1 className="text-[clamp(26px,3.6vw,42px)] leading-[1.08] font-semibold">${TAB_INFO.emp}: ${TAB.length} unidades disponíveis</h1>
+      <p className="mt-2" style=${{color:'var(--mute)'}}>Tabela de ${TAB_INFO.mes} · Incorporação ${TAB_INFO.inc} · entrega ${mbr(TAB_INFO.entrega)} · condição padrão: 10% de entrada, 72 mensais, 6 reforços anuais e 10% nas chaves.</p></header>
+    <div className="grid grid-cols-3 gap-3">${[['Menor valor',Math.min(...TAB.map(t=>t.v))],['Valor médio',TAB.reduce((a,t)=>a+t.v,0)/TAB.length],['Maior valor',Math.max(...TAB.map(t=>t.v))]].map(([t,v])=>html`<div key=${t} className="card p-4"><div className="fl">${t}</div><div className="kv mt-1">${brl0(v)}</div></div>`)}</div>
+    <section className="card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3"><h2 className="text-[18px] font-semibold">Unidades</h2><input className="inp !w-[220px]" placeholder="Buscar unidade ou tipo" value=${busca} onChange=${e=>setBusca(e.target.value)}/></div>
+      <div className="scroll"><table className="tbl">
+        <thead><tr><th>Unidade</th><th>Tipo</th><th>Entrada</th><th>72x mensais</th><th>6 reforços anuais</th><th>Chaves</th><th>Valor</th><th></th></tr></thead>
+        <tbody>${TAB.filter(t=>!busca.trim()||(t.u+' '+t.tipo+' '+t.st).toLowerCase().includes(busca.trim().toLowerCase())).map(t=>html`<tr key=${t.u}>
+          <td><b>${t.u}</b>${t.st==='Cobertura'?html` <span className="fl">· Cobertura</span>`:''}</td><td>${t.tipo}</td><td>${brl(t.e)}</td><td>${brl(t.m)}</td><td>${brl(t.r)}</td><td>${brl(t.c)}</td><td><b>${brl(t.v)}</b></td>
+          <td><button type="button" className="btn sm" onClick=${()=>usar(t)}>Usar na proposta</button></td></tr>`)}</tbody>
+      </table></div>
+      <p className="text-[13px] mt-3" style=${{color:'var(--mute)'}}>Todas com 45,05 m² de área privativa, 1 suíte e 1 vaga de garagem. Valores da tabela de ${TAB_INFO.mes}; ao trocar a tabela, os valores desta aba precisam ser atualizados.</p>
+    </section></div>`:html`
+  <div className="max-w-[1320px] mx-auto px-[max(4vw,14px)] py-8">
+    <header className="mb-6">
+      <h1 className="text-[clamp(26px,3.6vw,42px)] leading-[1.08] font-semibold">Calculadora de recebíveis · ${p.emp||'Loyal Tower Flats'}</h1>
+      <div className="flex flex-wrap items-center gap-3 mt-3">
+        <button type="button" className="btn ghost sm" onClick=${()=>{setP(EMPTY());flash('Calculadora zerada.')}}>Nova proposta</button>
+        <span className="text-[13px]" style=${{color:salvo==='erro'?'var(--acc)':'var(--mute)'}}>${{carregando:'Carregando sua proposta…',ok:'Salvo na sua conta. Só você vê.',salvando:'Salvando…',erro:'Não foi possível salvar agora.',local:'Nada é salvo: ao fechar a página, a proposta é apagada.'}[salvo]}</span>
+        ${!p.unid&&html`<span className="text-[13px]" style=${{color:'var(--mute)'}}>Digite a unidade ou escolha na aba Tabela de vendas.</span>`}
+      </div>
+    </header>
+
+    <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] items-start">
+      <aside className="space-y-4">
+        <${Box} title="Unidade e valores" right=${naTab?html`<button type="button" className="text-[13px] underline" style=${{color:'var(--mute)'}} onClick=${()=>usar(naTab)}>Restaurar condição da tabela</button>`:html`<span className="fl">Fora da tabela</span>`}>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block col-span-2"><span className="fl">Empreendimento</span><input className="inp mt-1" value=${p.emp} onChange=${e=>set('emp')(e.target.value)}/></label>
+            <label className="block col-span-2"><span className="fl">Nome do cliente</span><input className="inp mt-1" value=${p.cliente} onChange=${e=>set('cliente')(e.target.value)}/></label>
+            <label className="block"><span className="fl">Unidade</span><input className="inp mt-1" list="unids" inputMode="numeric" value=${p.unid} onChange=${e=>{const v=e.target.value,t=findTab(v);setP(o=>t&&o.unid!==t.u?applyTab(o,t):{...o,unid:v})}}/><datalist id="unids">${TAB.map(t=>html`<option key=${t.u} value=${t.u}>${t.tipo} · ${brl0(t.v)}</option>`)}</datalist></label>
+            <label className="block"><span className="fl">Descrição</span><input className="inp mt-1" value=${p.desc} onChange=${e=>set('desc')(e.target.value)}/></label>
+            <${Num} label="Área privativa" value=${p.area} set=${set('area')} step=${0.01} suffix="m²"/>
+            <div className="grid grid-cols-2 gap-2"><${Num} label="Suítes" value=${p.suites} set=${set('suites')}/><${Num} label="Vagas" value=${p.vagas} set=${set('vagas')}/></div>
+            <${Num} label="Valor de tabela" value=${p.tabela} set=${set('tabela')} step=${1000} hint=${brl(p.tabela)}/>
+            <div><${Num} label="Valor da proposta" value=${p.proposta} set=${v=>setP(o=>({...o,proposta:v,auto:false}))} step=${1000} hint=${brl(p.proposta)}/></div>
+            <label className="col-span-2 flex items-start gap-2 text-[14px]"><input type="checkbox" className="w-5 h-5 mt-0.5" checked=${!!ps.auto} onChange=${e=>setP(o=>({...o,auto:e.target.checked,proposta:e.target.checked?o.proposta:p.proposta}))}/><span>Valor da proposta = soma do fluxo<span className="block text-[13px]" style=${{color:'var(--mute)'}}>Desmarque para digitar o valor e conferir se o fluxo fecha.</span></span></label>
+            <${Dt} label="Data da proposta" value=${p.base} set=${set('base')}/>
+            <${Dt} label="Entrega da obra" value=${p.entrega} set=${v=>setP(o=>({...o,entrega:v,chvD:o.chvD===o.entrega?v:o.chvD}))}/>
+            <${Num} label="Meta até a entrega" value=${p.meta} set=${set('meta')} suffix="%"/>
+            <label className="block"><span className="fl">Correção</span><select className="inp mt-1" value=${p.idx} onChange=${e=>set('idx')(e.target.value)}>${[['CUB','CUB/SC'],['INCC','INCC'],['IPCA','IPCA'],['IGP-M','IGP-M'],['Sem correção','Sem correção']].map(([v,t])=>html`<option key=${v} value=${v}>${t}</option>`)}</select></label>
+          </div>
+        <//>
+        <${Box} title="Entrada">
+          <div className="grid grid-cols-2 gap-3">
+            <${Num} label="Valor total" value=${p.ent} set=${set('ent')} step=${1000} hint=${brl(p.ent)}/>
+            <${Num} label="Parcelada em" value=${p.entN} set=${set('entN')} min=${1} suffix="x"/>
+            <div className="col-span-2"><${Dt} label="1º vencimento" value=${p.entD} set=${set('entD')}/></div>
+          </div>
+        <//>
+        <${Box} title="Parcelas mensais">
+          <div className="grid grid-cols-2 gap-3">
+            <${Num} label="Quantidade" value=${p.menN} set=${set('menN')} suffix="x"/>
+            <${Num} label="Valor da parcela" value=${p.men} set=${set('men')} step=${100} hint=${brl(p.men)}/>
+            <div className="col-span-2"><${Dt} label="1ª mensal" value=${p.menD} set=${set('menD')}/></div>
+          </div>
+          <p className="text-[13px]" style=${{color:'var(--mute)'}}>${r.mensAte} mensais vencem até a entrega; ${Math.max(0,Math.round(p.menN)-r.mensAte)} ficam para depois. Última em ${dbr(addM(p.menD,Math.max(0,Math.round(p.menN)-1)))}.</p>
+        <//>
+        <${Box} title="Reforços" right=${html`<span className="fl">${refsOk.length} · ${brl0(r.by.r)}</span>`}>
+          ${p.refs.map((x,i)=>html`<div key=${x.id} className="flex gap-2 items-center">
+            <input className="inp" type="date" aria-label=${`Data do reforço ${i+1}`} value=${x.d} onChange=${e=>setRef(x.id,'d',e.target.value)}/>
+            <input className="inp" type="number" inputMode="decimal" step="1000" aria-label=${`Valor do reforço ${i+1}`} value=${x.v} onChange=${e=>setRef(x.id,'v',e.target.value===''?0:parseFloat(e.target.value))}/>
+            <button type="button" className="x" aria-label="Remover reforço" onClick=${()=>setP(o=>({...o,refs:o.refs.filter(y=>y.id!==x.id)}))}>×</button></div>`)}
+          <button type="button" className="btn ghost sm" onClick=${()=>setP(o=>{const l=o.refs[o.refs.length-1];return {...o,refs:[...o.refs,{id:rid(),d:l?addM(l.d,12):addM(o.base,12),v:l?l.v:50000}]}})}>+ Adicionar reforço</button>
+          <details className="text-[14px]"><summary className="cursor-pointer fl py-1">Gerar reforços em série</summary>
+            <div className="grid grid-cols-2 gap-3 mt-2">
+              <${Num} label="Quantidade" value=${g.q} set=${v=>setG({...g,q:v})}/>
+              <${Num} label="Valor de cada" value=${g.v} set=${v=>setG({...g,v})} step=${1000}/>
+              <${Dt} label="1º reforço" value=${g.d} set=${v=>setG({...g,d:v})}/>
+              <${Num} label="A cada" value=${g.i} set=${v=>setG({...g,i:v})} min=${1} suffix="meses"/>
+            </div>
+            <button type="button" className="btn sm mt-3" onClick=${()=>setP(o=>({...o,refs:Array.from({length:Math.max(0,Math.round(g.q))},(_,k)=>({id:rid(),d:addM(g.d,k*Math.max(1,Math.round(g.i))),v:g.v}))}))}>Substituir lista</button>
+          </details>
+        <//>
+        <${Box} title="Chaves">
+          <div className="grid grid-cols-2 gap-3">
+            <${Num} label="Valor nas chaves" value=${p.chv} set=${set('chv')} step=${1000} hint=${brl(p.chv)}/>
+            <${Dt} label="Vencimento" value=${p.chvD} set=${set('chvD')}/>
+          </div>
+        <//>
+      </aside>
+
+      <main className="space-y-5">
+        <section className="card p-5">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div><div className="fl">Pago até a entrega (${mbr(p.entrega)})</div><div className="big mt-2" style=${{color:fecha?'var(--ok)':'var(--acc)'}}>${pc(r.pctAte)}</div><div className="mt-2 text-[15px]">${brl(r.ate)} de ${brl(p.proposta)}</div></div>
+            <div className="text-right text-[15px] max-w-[340px]">${fecha
+              ?html`<b>✓ Fecha a meta de ${p.meta}%</b><br/><span style=${{color:'var(--mute)'}}>Folga de ${brl(r.ate-p.meta/100*p.proposta)} acima do mínimo.</span>`
+              :html`<b style=${{color:'var(--acc)'}}>Faltam ${brl(r.falta)} para ${p.meta}%</b><br/><span style=${{color:'var(--mute)'}}>Antecipar esse valor para até a entrega, por exemplo somando nas chaves e tirando dos reforços pós-entrega.</span>`}</div>
+          </div>
+          <div className="mt-5 relative h-9 rounded-lg overflow-hidden flex" style=${{background:'var(--bg)'}} aria-hidden="true">
+            ${leg.map(([t,c,k])=>{const w=p.proposta?r.byA[k]/p.proposta*100:0;return w>0?html`<div key=${k} style=${{width:w+'%',background:`var(${c})`}} title=${t}></div>`:null})}
+            <div className="absolute top-0 bottom-0" style=${{left:Math.min(100,p.meta)+'%',borderLeft:'2px dashed var(--ink)'}}></div>
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] mt-2" style=${{color:'var(--mute)'}}>${leg.map(([t,c,k])=>html`<span key=${k}><i className="dot" style=${{background:`var(${c})`}}></i>${t} ${pc(p.proposta?r.byA[k]/p.proposta*100:0)}</span>`)}<span>Linha tracejada: meta ${p.meta}%</span></div>
+          ${Math.abs(r.dif)>0.5&&html`<div className="mt-4 flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg" style=${{background:'var(--bg)'}}><span style=${{color:'var(--acc)'}} className="text-[14px] font-medium">O fluxo soma ${brl(r.tot)}: ${r.dif>0?'sobram':'faltam'} ${brl(Math.abs(r.dif))} em relação à proposta.</span><button type="button" className="btn ghost sm" onClick=${()=>set('chv')(Math.max(0,+(p.chv-r.dif).toFixed(2)))}>Ajustar nas chaves</button></div>`}
+        </section>
+
+
+        <section className="card p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2"><h2 className="text-[18px] font-semibold">Valor total</h2><span className="kv">${brl(r.tot)}</span></div>
+          <div className="scroll"><table className="tbl">
+            <thead><tr><th>Componente</th><th>Condição</th><th>Valor</th><th>% do total</th><th>Até a entrega</th></tr></thead>
+            <tbody>
+              <tr><td>Entrada</td><td>${Math.max(1,Math.round(p.entN))}x de ${brl(p.ent/Math.max(1,Math.round(p.entN)))}</td><td>${brl(r.by.e)}</td><td>${pc(r.tot?r.by.e/r.tot*100:0)}</td><td>${brl(r.byA.e)}</td></tr>
+              <tr><td>Mensais</td><td>${Math.round(p.menN)}x de ${brl(p.men)}</td><td>${brl(r.by.m)}</td><td>${pc(r.tot?r.by.m/r.tot*100:0)}</td><td>${brl(r.byA.m)}</td></tr>
+              <tr><td>Reforços</td><td>${refsOk.length}${allSame?`x de ${brl(refsOk[0].v)}`:' reforços'}</td><td>${brl(r.by.r)}</td><td>${pc(r.tot?r.by.r/r.tot*100:0)}</td><td>${brl(r.byA.r)}</td></tr>
+              <tr><td>Chaves</td><td>${dbr(p.chvD)}</td><td>${brl(r.by.c)}</td><td>${pc(r.tot?r.by.c/r.tot*100:0)}</td><td>${brl(r.byA.c)}</td></tr>
+            </tbody>
+            <tfoot><tr><td>Valor total</td><td></td><td>${brl(r.tot)}</td><td>100%</td><td>${brl(r.ate)}</td></tr></tfoot>
+          </table></div>
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-[14px] mt-3" style=${{color:'var(--mute)'}}>
+            <span>Tabela: <b style=${{color:'var(--ink)'}}>${brl(p.tabela)}</b></span>
+            <span>Diferença para a tabela: <b style=${{color:'var(--ink)'}}>${brl(p.tabela-r.tot)} (${pc(p.tabela?(1-r.tot/p.tabela)*100:0)})</b></span>
+            ${p.corr&&html`<span>Com ${p.idx} estimado: <b style=${{color:'var(--ink)'}}>${brl(r.corr)}</b></span>`}
+          </div>
+        </section>
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          <div className="card p-4"><div className="fl">Desconto sobre a tabela</div><div className="kv mt-1">${pc(r.descPct)}</div><div className="text-[13px] mt-1" style=${{color:'var(--mute)'}}>${brl0(r.desc)}</div></div>
+          <div className="card p-4"><div className="fl">Saldo pós-chaves</div><div className="kv mt-1">${brl0(r.pos)}</div><div className="text-[13px] mt-1" style=${{color:'var(--mute)'}}>${pc(p.proposta?r.pos/p.proposta*100:0)} · até ${mbr(r.last)}</div></div>
+          <div className="card p-4"><div className="fl">Valor presente</div><div className="kv mt-1">${brl0(r.vp)}</div><div className="flex items-center gap-1 text-[13px] mt-1" style=${{color:'var(--mute)'}}>a <input className="inp !min-h-[30px] !py-0 !px-1 !w-[64px] !text-[13px]" type="number" step="0.1" value=${p.taxa} onChange=${e=>set('taxa')(parseFloat(e.target.value)||0)} aria-label="Taxa de desconto ao mês"/> % a.m. · ${pc(p.tabela?r.vp/p.tabela*100:0)} da tabela</div></div>
+          <div className="card p-4"><div className="fl">Total com ${p.idx==='Sem correção'?'correção':idxTxt} estimado</div><div className="kv mt-1">${p.corr?brl0(r.corr):'–'}</div><label className="flex items-center gap-1 text-[13px] mt-1" style=${{color:'var(--mute)'}}><input type="checkbox" checked=${p.corr} onChange=${e=>set('corr')(e.target.checked)}/>${p.corr?html`<input className="inp !min-h-[30px] !py-0 !px-1 !w-[64px] !text-[13px]" type="number" step="0.05" value=${p.corrPct} onChange=${e=>set('corrPct')(parseFloat(e.target.value)||0)} aria-label="Correção estimada ao mês"/> % a.m.`:'estimar correção'}</label></div>
+        </div>
+
+        <section className="card p-4">
+          <h2 className="text-[18px] font-semibold mb-2">Pagamentos por ano e % acumulado</h2>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] mb-2" style=${{color:'var(--mute)'}}>${leg.map(([t,c])=>html`<span key=${t}><i className="dot" style=${{background:`var(${c})`}}></i>${t}</span>`)}<span><i className="dot" style=${{background:'var(--ink)',height:3,verticalAlign:3}}></i>% acumulado da proposta</span></div>
+          <${Chart} r=${r} p=${p}/>
+        </section>
+
+        <section className="card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+            <h2 className="text-[18px] font-semibold">Cronograma</h2>
+            <div className="flex flex-wrap items-center gap-2">${msg&&html`<span className="text-[13px]" style=${{color:'var(--ok)'}}>${msg}</span>`}
+              <button type="button" className="btn ghost sm" onClick=${()=>setAll(!all)}>${all?'Ver por ano':'Ver parcela a parcela'}</button>
+              <button type="button" className="btn ghost sm" onClick=${()=>copy(csv,'CSV copiado, cole no Excel ou no Sheets.')}>Copiar CSV</button></div>
+          </div>
+          <div className="scroll">${all
+            ?html`<table className="tbl"><thead><tr><th>Vencimento</th><th>Parcela</th><th>Valor</th>${p.corr&&html`<th>Corrigido est.</th>`}</tr></thead><tbody>${r.L.map((x,i)=>html`<tr key=${i} className=${x.pre?'':'pos'}><td>${dbr(x.d)}</td><td>${x.n}</td><td>${brl(x.v)}</td>${p.corr&&html`<td>${brl(x.cv)}</td>`}</tr>`)}</tbody></table>`
+            :html`<table className="tbl"><thead><tr><th>Ano</th><th>Entrada</th><th>Mensais</th><th>Reforços</th><th>Chaves</th><th>Total no ano</th><th>% acumulado</th></tr></thead>
+              <tbody>${r.years.map(o=>html`<tr key=${o.y} className=${o.y>+p.entrega.slice(0,4)?'pos':''}><td>${o.y}</td><td>${o.e?brl0(o.e):'–'}</td><td>${o.m?brl0(o.m):'–'}</td><td>${o.r?brl0(o.r):'–'}</td><td>${o.c?brl0(o.c):'–'}</td><td>${brl0(o.t)}</td><td>${pc(o.pct)}</td></tr>`)}</tbody>
+              <tfoot><tr><td>Total</td><td>${brl0(r.by.e)}</td><td>${brl0(r.by.m)}</td><td>${brl0(r.by.r)}</td><td>${brl0(r.by.c)}</td><td>${brl0(r.tot)}</td><td></td></tr></tfoot></table>`}</div>
+          <p className="text-[13px] mt-2" style=${{color:'var(--mute)'}}>Linhas em cinza vencem depois da entrega.</p>
+        </section>
+
+        <section className="card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3"><h2 className="text-[18px] font-semibold">Texto da proposta</h2><button type="button" className="btn" onClick=${()=>copy(texto,'Texto copiado.')}>Copiar texto</button></div>
+          <pre className="wa">${texto}</pre>
+        </section>
+
+        <p className="text-[13px] leading-relaxed" style=${{color:'var(--mute)'}}>O percentual até a entrega soma, em valores nominais de contrato, tudo o que vence até a data de entrega informada, contra o valor da proposta. A correção (${p.idx}) e o valor presente são estimativas para apoio à decisão e não substituem a análise financeira formal da construtora.</p>
+      </main>
+    </div>
+  </div>`}
+  ${tab==='proposta'&&html`<div className="mbar"><div className="flex-1 min-w-0"><div className="text-[12px]" style=${{color:'#a3a3a3'}}>Até a entrega · meta ${p.meta}%</div><div className="text-[20px] font-semibold leading-tight" style=${{fontFamily:'Space Grotesk',color:fecha?'#f2f2f2':'#ff5a6e'}}>${pc(r.pctAte)} <span className="text-[13px] font-normal" style=${{color:'#a3a3a3'}}>· ${brl0(r.tot)}</span></div></div>
+    <button type="button" className="btn" onClick=${()=>copy(texto,'Texto copiado.')}>${msg==='Texto copiado.'?'Copiado':'Copiar proposta'}</button></div>`}
+  ${msg&&tab==='proposta'&&msg.startsWith('Unidade')&&html`<div className="fixed left-1/2 -translate-x-1/2 top-4 z-30 px-4 py-2 rounded-lg text-[14px]" style=${{background:'var(--ink)',color:'var(--bg)'}}>${msg}</div>`}
+  </div>`;
+}
+ReactDOM.createRoot(document.getElementById('app')).render(html`<${App}/>`);
+}
+</script>
+</body>
+</html>
