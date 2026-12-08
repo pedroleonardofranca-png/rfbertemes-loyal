@@ -379,7 +379,7 @@ function Login({onOk}){
   useEffect(()=>{const t=setInterval(()=>setAgora(Date.now()),1000);return()=>clearInterval(t)},[]);
   const bloqueado=lock.ate>agora;
   const entrar=async e=>{e.preventDefault();if(bloqueado)return;const k=u.trim().toLowerCase();const reg=AUTH.users[k];
-    const ok=reg&&(await kdf(s,k))===reg.h;
+    const ok=reg&&(await kdf(s.trim(),k))===reg.h;
     if(ok){try{localStorage.removeItem(LKEY);sessionStorage.setItem(SKEY,k)}catch(_){}onOk(k);return}
     const n=lock.n+1;const nl=n>=5?{n:0,ate:Date.now()+5*60000}:{n,ate:0};setLock(nl);try{localStorage.setItem(LKEY,JSON.stringify(nl))}catch(_){}
     setErr(n>=5?'Muitas tentativas. Aguarde 5 minutos.':'Usuário ou senha incorretos.');setS('')};
@@ -388,7 +388,7 @@ function Login({onOk}){
     <div className="flex-1 flex items-center justify-center p-6"><form onSubmit=${entrar} className="w-full max-w-[360px] space-y-4">
       <img src=${document.querySelector('meta[name=logo]')?.content||''} alt="RF Construtora e Incorporadora" style=${{height:44,filter:'invert(1)'}}/>
       <h1 className="text-[26px] font-semibold">Acesso restrito</h1>
-      <label className="block"><span className="text-[13px]" style=${{color:'#a3a3a3'}}>Usuário ou e-mail</span><input className="inp mt-1" style=${{color:'#f2f2f2',borderColor:'#333'}} autoComplete="username" autoCapitalize="none" value=${u} onChange=${e=>setU(e.target.value)} disabled=${bloqueado}/></label>
+      <label className="block"><span className="text-[13px]" style=${{color:'#a3a3a3'}}>Usuário ou e-mail</span><input className="inp mt-1" style=${{color:'#f2f2f2',borderColor:'#333'}} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck="false" type="text" value=${u} onChange=${e=>setU(e.target.value)} disabled=${bloqueado}/></label>
       <label className="block"><span className="text-[13px]" style=${{color:'#a3a3a3'}}>Senha</span><input className="inp mt-1" style=${{color:'#f2f2f2',borderColor:'#333'}} type="password" autoComplete="current-password" value=${s} onChange=${e=>setS(e.target.value)} disabled=${bloqueado}/></label>
       ${(err||bloqueado)&&html`<p className="text-[14px]" style=${{color:'#ff5a6e'}}>${bloqueado?`Muitas tentativas. Tente de novo em ${Math.floor(falta/60)}:${String(falta%60).padStart(2,'0')}.`:err}</p>`}
       <button className="btn w-full" style=${{background:'#f2f2f2',color:'#0a0a0a',borderColor:'#f2f2f2'}} disabled=${bloqueado}>Entrar</button>
