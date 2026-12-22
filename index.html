@@ -370,7 +370,7 @@ function App({usuario,sair}){
 }
 
 /* Acesso: barreira na interface. Sem servidor, não substitui login validado no back-end. */
-const AUTH={"salt": "1041fe686023d5a5a563fc4697dba623", "it": 210000, "users": {"miguel": {"n": "Miguel de Almeida", "h": "562540e59359af0472f5e31b665378221069daf07acf2bcc50dfbddc18350275"}, "joao": {"n": "Jo\u00e3o Pedro Ramos", "h": "bef12bef5793aeaa3abe761ec4883eb33b316d8453e7b5a115fc6e999befc602"}, "daniel": {"n": "Daniel Bertemes", "h": "2d8c46eab1a3c22cc301a477fee997c8b527aa0814f57fdd1f30f7182d70517d"}, "pedroleonardofranca@gmail.com": {"n": "Pedro Fran\u00e7a", "h": "19abe8ff3401206e19f2611985b7a6be2bf572f5c3e796c1733f9412ce3e9bb8"}}};
+const AUTH={"salt": "1041fe686023d5a5a563fc4697dba623", "it": 210000, "users": {"joao": {"n": "Jo\u00e3o Pedro Ramos", "h": "bef12bef5793aeaa3abe761ec4883eb33b316d8453e7b5a115fc6e999befc602"}, "daniel": {"n": "Daniel Bertemes", "h": "2d8c46eab1a3c22cc301a477fee997c8b527aa0814f57fdd1f30f7182d70517d"}, "pedroleonardofranca@gmail.com": {"n": "Pedro Fran\u00e7a", "h": "19abe8ff3401206e19f2611985b7a6be2bf572f5c3e796c1733f9412ce3e9bb8"}, "miguelrfbertemes@hotmail.com": {"n": "Miguel de Almeida", "h": "52009c2470e7ed68a213aa5b6f8c43571fdb1c1238f5930c0a2047157913d123"}}};
 const LKEY='calc-login-lock',SKEY='calc-login-sessao';
 async function kdf(pw,u){const e=new TextEncoder();const k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']);const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(AUTH.salt+':'+u),iterations:AUTH.it},k,256);return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const lerLock=()=>{try{return JSON.parse(localStorage.getItem(LKEY))||{n:0,ate:0}}catch(e){return {n:0,ate:0}}};
