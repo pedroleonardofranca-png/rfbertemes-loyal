@@ -181,6 +181,16 @@ function App({usuario,sair}){
   const set=k=>v=>setP(o=>({...o,[k]:v}));
   const r=useMemo(()=>calc(p),[p]);
   const fecha=r.pctAte>=p.meta-1e-9;
+  const [colado,setColado]=useState('');const [lido2,setLido2]=useState(null);
+  const ajustar=()=>{const {out,avisos}=parseProposta(colado,ps.base,TAB.map(t=>t.u));
+    setP(o=>{const t=findTab(out.unid);let n=t?applyTab({...EMPTY(),base:o.base,meta:o.meta},t):{...EMPTY(),base:o.base,meta:o.meta};
+      n={...n,refs:[],unid:out.unid||'',desc:out.desc||n.desc||'',cliente:out.cliente||'',ent:out.ent||0,entN:out.entN||1,entD:n.base,
+        men:out.men||0,menN:out.menN||0,menD:addM(n.base,1),chv:out.chv||0,chvD:out.chvD||TAB_INFO.entrega,entrega:TAB_INFO.entrega,
+        refs:(out.refs||[]).map(r=>({...r,id:rid()}))};
+      ['area','suites','vagas','tabela','idx'].forEach(k=>{if(out[k]!=null)n[k]=out[k]});
+      if(out.proposta){n.proposta=out.proposta;n.auto=false}else n.auto=true;return n});
+    const ok=[out.unid&&'unidade '+out.unid,out.ent&&'entrada',out.menN&&out.menN+' mensais',out.refs&&out.refs.length+' reforços',out.chv&&'chaves',out.proposta&&'valor'].filter(Boolean);
+    setLido2({ok,avisos});setTimeout(()=>{const el=document.getElementById('texto');el&&el.scrollIntoView({behavior:'smooth',block:'start'})},150)};
   const setRef=(id,k,v)=>setP(o=>({...o,refs:o.refs.map(x=>x.id===id?{...x,[k]:v}:x)}));
   const flash=t=>{setMsg(t);setTimeout(()=>setMsg(''),2500)};
   const copy=async(t,okm)=>{try{await navigator.clipboard.writeText(t);flash(okm)}catch(e){flash('Não foi possível copiar neste navegador.')}};
@@ -235,6 +245,11 @@ function App({usuario,sair}){
 
     <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] items-start">
       <aside className="space-y-4">
+        <${Box} title="Proposta do cliente">
+          <textarea className="inp" rows="6" style=${{minHeight:130,resize:'vertical'}} placeholder="Cole aqui a proposta como o cliente ou o corretor mandou (WhatsApp, e-mail...)" value=${colado} onChange=${e=>setColado(e.target.value)}></textarea>
+          <div className="flex gap-2"><button type="button" className="btn flex-1" disabled=${!colado.trim()} onClick=${ajustar}>Ajustar no padrão</button><button type="button" className="btn ghost" onClick=${()=>{setColado('');setLido2(null)}}>Limpar</button></div>
+          ${lido2&&html`<p className="text-[13px]" style=${{color:'var(--mute)'}}>Reconhecido: ${lido2.ok.join(', ')||'nada'}.${lido2.avisos.length?html` <span style=${{color:'var(--acc)'}}>Não encontrei: ${lido2.avisos.join(', ')}. Preencha abaixo.</span>`:''} Confira os campos e o texto final.</p>`}
+        <//>
         <${Box} title="Unidade e valores" right=${naTab?html`<button type="button" className="text-[13px] underline" style=${{color:'var(--mute)'}} onClick=${()=>usar(naTab)}>Restaurar condição da tabela</button>`:html`<span className="fl">Fora da tabela</span>`}>
           <div className="grid grid-cols-2 gap-3">
             <label className="block col-span-2"><span className="fl">Empreendimento</span><input className="inp mt-1" value=${p.emp} onChange=${e=>set('emp')(e.target.value)}/></label>
@@ -354,7 +369,7 @@ function App({usuario,sair}){
           <p className="text-[13px] mt-2" style=${{color:'var(--mute)'}}>Linhas em cinza vencem depois da entrega.</p>
         </section>
 
-        <section className="card p-4">
+        <section className="card p-4" id="texto" style=${{scrollMarginTop:16}}>
           <div className="flex flex-wrap items-center justify-between gap-3 mb-3"><h2 className="text-[18px] font-semibold">Texto da proposta</h2><button type="button" className="btn" onClick=${()=>copy(texto,'Texto copiado.')}>Copiar texto</button></div>
           <pre className="wa">${texto}</pre>
         </section>
@@ -374,6 +389,55 @@ const AUTH={"salt": "1041fe686023d5a5a563fc4697dba623", "it": 210000, "users": {
 const LKEY='calc-login-lock',SKEY='calc-login-sessao';
 async function kdf(pw,u){const e=new TextEncoder();const k=await crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']);const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(AUTH.salt+':'+u),iterations:AUTH.it},k,256);return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const lerLock=()=>{try{return JSON.parse(localStorage.getItem(LKEY))||{n:0,ate:0}}catch(e){return {n:0,ate:0}}};
+const PMESN={jan:1,fev:2,mar:3,abr:4,mai:5,jun:6,jul:7,ago:8,set:9,out:10,nov:11,dez:12};
+const pLastDay=(y,m)=>new Date(y,m,0).getDate();
+const pIso=(y,m,d)=>`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+const pMoneyRe=/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{1,3}(?:\.\d{3})*,\d{1,2}|\d{4,}(?:,\d{1,2})?)/gi;
+const pNum=t=>parseFloat(String(t).replace(/\./g,'').replace(',','.'))||0;
+const pMoneysAll=l=>[...l.replace(/\d{1,2}\/\d{1,2}\/\d{2,4}/g,' ').replace(/\b(19|20)\d{2}\b/g,' ').matchAll(pMoneyRe)].map(m=>pNum(m[1])).filter(v=>v>=100);
+function parseProposta(raw,base,units){units=units||[];let UN=null;const moneys=l=>pMoneysAll(l).filter(v=>String(v)!==UN);
+  const out={},avisos=[];
+  const txt=String(raw||'').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}\u{2060}\u{200B}-\u{200D}]/gu,'').replace(/(\d+(?:,\d+)?)\s*mil\b/gi,(a,n)=>String(Math.round(pNum(n)*1000)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+',00');
+  const lines=txt.split(/\n|;|\.\s+(?=[A-Za-zÀ-ú])|,\s+|\s+e\s+(?=(?:r\$\s*)?\d[\d.,]*\s*(?:nas?|de)?\s*chave)/i).map(l=>l.replace(/^[\s*•\-–·⁠]+/,'').trim()).filter(Boolean);
+  const low=txt.toLowerCase();
+  // unidade
+  let m=low.match(/unidade\s*[:nº°]*\s*(\d{3,4})/)||txt.match(/^\s*[*•\-]?\s*(\d{3,4})\s*[-–|]/m);
+  if(m)out.unid=m[1];
+  if(!out.unid){const u=(txt.match(/\b\d{3,4}\b/g)||[]).find(x=>units.includes(x));if(u)out.unid=u}
+  UN=out.unid||null;
+  const ul=lines.find(l=>new RegExp('^(unidade\\s*)?'+(out.unid||'xx')+'\\b','i').test(l));
+  if(ul){const r=ul.replace(/^unidade\s*/i,'').replace(out.unid,'').split('|')[0].replace(/^[\s\-–:]+/,'').trim();if(r&&!/m2|m²|su[ií]te|vaga/i.test(r))out.desc=r.replace(/\b\w+/g,w=>w[0].toUpperCase()+w.slice(1).toLowerCase())}
+  m=txt.match(/nome[ \t]*:[ \t]*([^\n]*)/i);if(m&&m[1].trim())out.cliente=m[1].trim();
+  m=low.match(/(\d+(?:[.,]\d+)?)\s*(?:m2|m²)/);if(m)out.area=pNum(m[1].replace('.',','));
+  m=low.match(/(\d+)\s*su[ií]te/);if(m)out.suites=+m[1];
+  m=low.match(/(\d+)\s*vagas?/);if(m)out.vagas=+m[1];
+  m=low.match(/de\s+(?:r\$\s*)?([\d.,]+)\s+por\s+(?:r\$\s*)?([\d.,]+)/);if(m){out.tabela=pNum(m[1]);out.proposta=pNum(m[2])}
+  const vl=lines.find(l=>/^valor\b/i.test(l));if(vl&&moneys(vl)[0])out.proposta=moneys(vl)[0];
+  if(/cub/.test(low))out.idx='CUB';else if(/incc/.test(low))out.idx='INCC';else if(/ipca/.test(low))out.idx='IPCA';else if(/igp-?m/.test(low))out.idx='IGP-M';
+  const refs=[];let refCount=0,refVal=0,refPer=12,lastRef=false;
+  lines.forEach((l,i)=>{const ll=l.toLowerCase();const wasRef=lastRef;lastRef=false;
+    const msAny=[...ll.matchAll(/(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\/(\d{4})/g)];
+    if(wasRef&&msAny.length&&!moneys(l).length&&refVal){msAny.forEach(x=>refs.push({d:pIso(+x[2],PMESN[x[1]],15),v:refVal}));lastRef=true;return}
+    if(/entrada/.test(ll)){const v=moneys(l);if(v.length){const n=ll.match(/(\d+)\s*x/);if(n&&+n[1]>1&&v.length===1&&v[0]*+n[1]>v[0]){out.ent=v[0]*(+n[1]);out.entN=+n[1]}else{out.ent=v[0];if(n&&+n[1]>1)out.entN=+n[1]}}return}
+    if(/chave/.test(ll)&&!/refor[çc]|bal[ãa]o/.test(ll)){const v=moneys(l);if(v.length)out.chv=v[0];const mm=ll.match(/(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\/?\s*(\d{4})/);const dd=l.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if(dd)out.chvD=pIso(+dd[3],+dd[2],+dd[1]);else if(mm){const y=+mm[2],mo=PMESN[mm[1]];out.chvD=pIso(y,mo,pLastDay(y,mo))}return}
+    const dd=l.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if(dd){const v=moneys(l);if(v.length){refs.push({d:pIso(+dd[3],+dd[2],+dd[1]),v:v[0]});return}}
+    if(/refor[çc]|bal[ãa]o|semestral|anual|anuais/.test(ll)){
+      const c=ll.match(/(\d+)\s*x|(\d+)\s*refor/);if(c)refCount=+(c[1]||c[2]);if(/semestr/.test(ll))refPer=6;
+      const v=moneys(l);if(v.length)refVal=v[0];
+      const ms=[...ll.matchAll(/(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\/(\d{4})/g)];
+      if(ms.length&&refVal)ms.forEach(x=>refs.push({d:pIso(+x[2],PMESN[x[1]],15),v:refVal}));
+      lastRef=true;return}
+    const mx=ll.match(/(\d{1,3})\s*x\s*(?:x|de)?\s*(?:r\$\s*)?([\d.,]+)/)||ll.match(/(\d{1,3})\s*(?:parcelas?|mensais|mensalidades)\s*(?:mensais\s*)?(?:de\s*)?(?:r\$\s*)?([\d.,]+)/);
+    if(mx&&pNum(mx[2])>=100){out.menN=+mx[1];out.men=pNum(mx[2]);return}
+  });
+  if(!refs.length&&refCount&&refVal)for(let k=1;k<=refCount;k++){const b=new Date(base+'T12:00:00');b.setMonth(b.getMonth()+refPer*k);refs.push({d:pIso(b.getFullYear(),b.getMonth()+1,15),v:refVal})}
+  if(refs.length)out.refs=refs;else if(refCount)avisos.push('reforços sem valor');
+  ['ent','men','chv'].forEach(k=>{if(out[k]==null)avisos.push({ent:'entrada',men:'parcelas mensais',chv:'chaves'}[k])});
+  return {out,avisos};
+}
+
 function Login({onOk}){
   const [u,setU]=useState('');const [s,setS]=useState('');const [err,setErr]=useState('');const [lock,setLock]=useState(lerLock);const [agora,setAgora]=useState(Date.now());
   useEffect(()=>{const t=setInterval(()=>setAgora(Date.now()),1000);return()=>clearInterval(t)},[]);
